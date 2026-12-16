@@ -1,8 +1,8 @@
 # Lantern Thief — Shadows over the Night Market
 
-[![Make.fun](https://img.shields.io/badge/Make.fun-bounty-7b2ff7)](https://make.fun/bounty/best-stealth-game-20261216-1200)
-[![Stealth game](https://img.shields.io/badge/genre-stealth-2f6f8f)](https://make.fun/bounty/best-stealth-game-20261216-1200)
-[![MIT](https://img.shields.io/badge/license-MIT-green)](https://make.fun/bounty/best-stealth-game-20261216-1200)
+[![make.fun · best-stealth-game-20261216-1200](https://make.fun/badge/best-stealth-game-20261216-1200.svg)](https://make.fun/bounty/best-stealth-game-20261216-1200?utm_source=github&utm_medium=readme&utm_campaign=best-stealth-game-20261216-1200)
+[![rank](https://make.fun/badge/best-stealth-game-20261216-1200/duyplus2022/lantern-thief-stealth/rank.svg)](https://make.fun/bounty/best-stealth-game-20261216-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-stealth-game-20261216-1200)
+[![reward](https://make.fun/badge/best-stealth-game-20261216-1200/duyplus2022/lantern-thief-stealth/reward.svg)](https://make.fun/bounty/best-stealth-game-20261216-1200?utm_source=github&utm_medium=readme&utm_campaign=best-stealth-game-20261216-1200)
 
 A top-down stealth game for the make.fun "best stealth game" bounty. You are a thief
 slipping through a lantern-lit night market: steal the three glowing lanterns in each
