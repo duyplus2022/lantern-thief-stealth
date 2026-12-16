@@ -56,3 +56,12 @@ export function playEscape() {
   setTimeout(() => tone(880, 0.16, 'sine', 0.08), 110);
   setTimeout(() => tone(1175, 0.3, 'sine', 0.08), 220);
 }
+
+export function playThrow() {
+  tone(340, 0.14, 'sine', 0.035, 720);
+}
+
+export function playStoneLand() {
+  tone(190, 0.09, 'triangle', 0.09, 90);
+  setTimeout(() => tone(140, 0.07, 'triangle', 0.06, 80), 45);
+}

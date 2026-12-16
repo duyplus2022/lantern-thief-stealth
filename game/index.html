@@ -3,16 +3,37 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lantern Thief — Shadows over the Night Market</title>
+<title>LANTERNWARD — Shadows over the Night Market</title>
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1020; }
   #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
   #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  #hud { position: fixed; inset: 0; pointer-events: none; font-family: "Segoe UI", system-ui, sans-serif; color: #f4ecd8; }
+  #hud-topleft { position: absolute; top: 14px; left: 16px; background: rgba(8, 11, 24, 0.72); border: 1px solid rgba(255, 201, 107, 0.35); border-radius: 10px; padding: 9px 14px; }
+  #hud-topright { position: absolute; top: 14px; right: 16px; text-align: right; background: rgba(8, 11, 24, 0.72); border: 1px solid rgba(255, 201, 107, 0.35); border-radius: 10px; padding: 9px 14px; }
+  .hud-level { font-size: 21px; font-weight: 700; letter-spacing: 0.04em; color: #ffd76b; }
+  .hud-row { font-size: 16px; line-height: 1.45; }
+  .hud-key { display: inline-block; border: 1px solid #cbbd93; border-bottom-width: 3px; border-radius: 4px; padding: 0 5px; font-size: 14px; background: rgba(255, 255, 255, 0.08); }
+  #hud-bottom { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); font-size: 18px; background: rgba(8, 11, 24, 0.72); border: 1px solid rgba(83, 224, 200, 0.35); border-radius: 999px; padding: 8px 20px; white-space: nowrap; }
+  #hud-vignette { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, rgba(255, 40, 30, 0) 52%, rgba(255, 40, 30, 0.55) 100%); }
+  #hud-overlay { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(5, 7, 16, 0.45); }
+  .hud-panel { max-width: 620px; text-align: center; background: rgba(8, 11, 24, 0.88); border: 1px solid rgba(255, 201, 107, 0.45); border-radius: 16px; padding: 28px 36px; box-shadow: 0 18px 60px rgba(0, 0, 0, 0.55); }
+  .hud-panel p { font-size: 17px; line-height: 1.55; margin: 10px 0; }
+  .hud-title { font-size: 64px; font-weight: 800; letter-spacing: 0.12em; color: #ffd76b; text-shadow: 0 0 26px rgba(255, 157, 46, 0.55); }
+  .hud-sub { font-size: 20px; color: #bcd0ff; margin-top: 4px; }
+  .hud-big { font-size: 44px; font-weight: 800; letter-spacing: 0.03em; }
+  .hud-red { color: #ff6b5e; }
+  .hud-controls { font-size: 15px; color: #cbbd93; }
+  .hud-cta { margin-top: 16px; font-size: 18px; font-weight: 700; color: #53e0c8; }
+  .hud-ghost { font-size: 118px; font-weight: 900; line-height: 1.05; text-shadow: 0 0 34px rgba(255, 215, 107, 0.4); }
+  .hud-rating { font-weight: 900; }
+  .hud-chip { display: inline-block; margin: 3px 2px; padding: 4px 10px; border: 1px solid rgba(255, 201, 107, 0.4); border-radius: 999px; font-size: 15px; background: rgba(255, 255, 255, 0.05); }
 </style>
 </head>
 <body>
-<canvas id="game" aria-label="Lantern Thief: sneak past patrolling guards with vision cones, steal three lanterns and reach the exit boat unseen"></canvas>
+<canvas id="game" aria-label="LANTERNWARD: sneak past patrolling guards with vision cones in a 3D night market, steal three lanterns and reach the exit boat unseen"></canvas>
 <p id="status" role="status" aria-live="polite"></p>
+<script src="./vendor/three.min.js"></script>
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>

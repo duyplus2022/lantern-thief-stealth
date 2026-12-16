@@ -24,21 +24,23 @@ export function hasLineOfSight(level, fromX, fromY, toX, toY) {
 
 /** Distance the cone reaches along one bearing before a wall or crate stops it. */
 export function coneReach(level, guard, bearing) {
+  const range = guard.visionRange ?? GUARD.visionRange;
   const step = 8;
-  for (let d = step; d <= GUARD.visionRange; d += step) {
+  for (let d = step; d <= range; d += step) {
     const x = guard.x + Math.cos(bearing) * d;
     const y = guard.y + Math.sin(bearing) * d;
     if (blocksSight(level, x, y)) return d - step / 2;
   }
-  return GUARD.visionRange;
+  return range;
 }
 
 /** Polygon points of a guard's visible cone, clipped by cover. */
 export function conePolygon(level, guard) {
+  const halfAngle = guard.visionHalfAngle ?? GUARD.visionHalfAngle;
   const points = [{ x: guard.x, y: guard.y }];
   const rays = 26;
   for (let i = 0; i <= rays; i += 1) {
-    const bearing = guard.facing - GUARD.visionHalfAngle + (2 * GUARD.visionHalfAngle * i) / rays;
+    const bearing = guard.facing - halfAngle + (2 * halfAngle * i) / rays;
     const reach = coneReach(level, guard, bearing);
     points.push({ x: guard.x + Math.cos(bearing) * reach, y: guard.y + Math.sin(bearing) * reach });
   }
@@ -54,11 +56,13 @@ export function sightRate(level, guard, player) {
   const dy = player.y - guard.y;
   const distance = Math.hypot(dx, dy);
   const hidden = inBush(level, player.x, player.y);
-  const range = hidden ? GUARD.visionRange * 0.34 : GUARD.visionRange;
+  const visionRange = guard.visionRange ?? GUARD.visionRange;
+  const halfAngle = guard.visionHalfAngle ?? GUARD.visionHalfAngle;
+  const range = hidden ? visionRange * 0.34 : visionRange;
   if (distance > range) return 0;
-  if (distance > 30 && angleGap(Math.atan2(dy, dx), guard.facing) > GUARD.visionHalfAngle) return 0;
+  if (distance > 30 && angleGap(Math.atan2(dy, dx), guard.facing) > halfAngle) return 0;
   if (!hasLineOfSight(level, guard.x, guard.y, player.x, player.y)) return 0;
-  const closeness = 1 - distance / GUARD.visionRange;
+  const closeness = 1 - distance / visionRange;
   let rate = DETECTION.fillFar + (DETECTION.fillNear - DETECTION.fillFar) * closeness * closeness;
   if (player.sneaking) rate *= DETECTION.sneakFactor;
   if (hidden) rate *= DETECTION.bushFactor;
