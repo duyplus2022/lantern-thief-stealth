@@ -1,9 +1,10 @@
 // Lantern Thief hand-in program (Node 22, standard library only).
 // The game itself is the static site under game/ (index.html plus ES modules, no build
-// step, no network). This program copies game/ and screenshots/ beside this file into
-// the output directory and writes dossier.json with the vendored make.fun library, so
-// the judge reads exactly the files the browser plays. Outside the grader,
-// MAKEFUN_OUTPUT_DIR stands in for /output:
+// step, no network): a top-down stealth game with BFS-navigating guards, two-layer
+// vision cones, stone distractions and ghost ratings. This program copies game/ and
+// screenshots/ beside this file into the output directory and writes dossier.json
+// with the vendored make.fun library, so the judge reads exactly the files the
+// browser plays. Outside the grader, MAKEFUN_OUTPUT_DIR stands in for /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
 import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -31,7 +32,7 @@ const caps: DossierCaps = {
 
 try {
   writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
-  console.log('dossier.json written');
+  console.log(`dossier.json written (game + screenshots copied to ${out})`);
 } catch (err) {
   if (err instanceof DossierError) {
     console.error(`dossier refused: ${err.message}`);
