@@ -11,16 +11,28 @@ level and reach the exit boat unseen.
 ## How it plays
 
 - Guards patrol fixed loops with visible vision cones that walls and crates block.
+  The cone's bright core spots you fastest; its rim is peripheral vision and only
+  notices slowly, and the whole cone warms from gold to red as suspicion grows.
+  Guards navigate around the stalls with a tile-grid path search, so patrols and
+  chases route through the market instead of wedging on corners.
 - Detection fills gradually — faster up close, slower while sneaking or hiding in a
-  bush — so a near miss is a warning, not an instant loss.
-- Suspicious guards leave their route to investigate; alerted guards chase, and lose
-  you if you break line of sight long enough.
-- Running is fast but loud: guards hear footsteps inside the noise ring, and their own
-  footsteps tell you how close a patrol is. Sneaking is slow and silent.
-- Three levels (Lantern Row, Silk Alley, The Harbor Gate), three strikes before the
-  festival ends for you.
+  bush — so a near miss is a warning, not an instant loss. Bumping right up behind
+  a guard is felt even outside the cone.
+- Suspicious guards leave their route to investigate; alerted guards chase (leading
+  your movement a little), and lose you if you break line of sight long enough —
+  then they sweep the area around your last seen spot before giving up.
+- Running is fast but loud: footsteps pulse a visible noise ring, walls and crates
+  muffle the sound, and guards' own footsteps tell you how close a patrol is.
+  Sneaking is slow and silent.
+- Toss a stone (F, three per level) to pull a patrol off its route toward the
+  landing noise.
+- Three levels (Lantern Row, Silk Alley, The Harbor Gate) with a rising difficulty
+  ramp — two gentle watchmen, then three at full pace, then five sharper guards —
+  each graded with a ghost rating (S–D from time, times spotted and strikes).
+  Three strikes before the festival ends for you.
 
-Controls: WASD / arrow keys move, Shift sneaks, Space runs, Enter advances screens.
+Controls: WASD / arrow keys move, Shift sneaks, Space runs, F throws a stone,
+Enter advances screens.
 
 ## Source layout
 
@@ -30,10 +42,12 @@ Controls: WASD / arrow keys move, Shift sneaks, Space runs, Enter advances scree
   - `game/src/vision.js` — vision cones, line of sight and detection rates.
   - `game/src/guards.js` — patrol / suspicious / chase / search behaviour.
   - `game/src/player.js` — thief movement, sneaking, noise and collisions.
-  - `game/src/render.js` — night-market drawing, cones, lighting and HUD.
-  - `game/src/audio.js` — synthesized footsteps, chimes and alarm sounds.
+  - `game/src/render.js` — night-market drawing (static market cached offscreen),
+    two-layer cones, noise rings, danger vignette and HUD.
+  - `game/src/rating.js` — ghost-rating scoring per level and overall.
+  - `game/src/audio.js` — synthesized footsteps, chimes, stone knocks and alarms.
   - `game/src/shots.js` — scripted screenshot scenes (`?shot=cover|play|alarm|win`).
-  - `game/src/main.js` — input, fixed-step loop and level flow.
+  - `game/src/main.js` — input, fixed-step loop, stone throws and level flow.
 - `main.ts` — hand-in program: copies `game/` and `screenshots/` to the output
   directory and writes `dossier.json` with the vendored make.fun library.
 - `vendor/makefun-game.ts` — the kit library, unchanged.

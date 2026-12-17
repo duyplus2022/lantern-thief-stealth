@@ -1,10 +1,15 @@
 // The three night-market levels. Map glyphs: # stall wall, C crate cover, B bush cover,
 // . open lane, S player start, E exit boat, L lantern to steal, G guard post.
 // Each guard patrols its waypoint loop (tile coordinates) at its own pace.
+// Difficulty ramps per level: Lantern Row is a gentle introduction with two
+// slower watchmen, Silk Alley adds a third guard at full pace, and the
+// Harbor Gate fields five guards with slightly longer sight and faster
+// suspicion, so each night asks a little more of the thief.
 import { FIELD } from './config.js';
 
 const LEVEL_1 = {
   name: 'Lantern Row',
+  difficulty: { patrolMul: 0.9, chaseMul: 0.95, visionMul: 0.92, detectionMul: 0.9 },
   map: [
     '################################',
     '#S.....CC......##......CC......#',
@@ -35,6 +40,7 @@ const LEVEL_1 = {
 
 const LEVEL_2 = {
   name: 'Silk Alley',
+  difficulty: { patrolMul: 1, chaseMul: 1, visionMul: 1, detectionMul: 1 },
   map: [
     '################################',
     '#S....##......CC......##....L..#',
@@ -58,14 +64,15 @@ const LEVEL_2 = {
     '################################',
   ],
   guards: [
-    { post: [16, 6], route: [[16, 6], [16, 10], [20, 10], [20, 6]] },
-    { post: [28, 12], route: [[28, 12], [28, 16], [24, 16], [24, 12]] },
-    { post: [7, 10], route: [[7, 10], [7, 14], [11, 14], [11, 10]] },
+    { post: [16, 6], route: [[16, 6], [16, 10], [18, 10], [18, 6]] },
+    { post: [28, 12], route: [[28, 12], [28, 15], [25, 15], [25, 12]] },
+    { post: [7, 10], route: [[7, 10], [5, 10], [5, 14], [11, 14], [11, 10]] },
   ],
 };
 
 const LEVEL_3 = {
   name: 'The Harbor Gate',
+  difficulty: { patrolMul: 1.08, chaseMul: 1.05, visionMul: 1.06, detectionMul: 1.08 },
   map: [
     '################################',
     '#S...CC....##......##....CC....#',
@@ -89,11 +96,11 @@ const LEVEL_3 = {
     '################################',
   ],
   guards: [
-    { post: [6, 6], route: [[6, 6], [6, 10], [11, 10], [11, 6]] },
-    { post: [24, 6], route: [[24, 6], [24, 10], [19, 10], [19, 6]] },
-    { post: [6, 15], route: [[6, 15], [6, 11], [11, 11], [11, 15]] },
-    { post: [16, 15], route: [[16, 15], [16, 11], [20, 11], [20, 15]] },
-    { post: [26, 15], route: [[26, 15], [26, 11], [22, 11], [22, 15]] },
+    { post: [6, 6], route: [[6, 6], [6, 10], [8, 10], [8, 6]] },
+    { post: [24, 6], route: [[24, 6], [24, 10], [21, 10], [21, 6]] },
+    { post: [6, 15], route: [[6, 15], [4, 15], [4, 10], [9, 10], [9, 15]] },
+    { post: [16, 15], route: [[16, 15], [14, 15], [14, 13], [20, 13], [20, 15]] },
+    { post: [26, 15], route: [[26, 15], [27, 15], [27, 10], [21, 10], [21, 15]] },
   ],
 };
 
@@ -122,7 +129,11 @@ export function parseLevel(level) {
       else if (glyph === 'L') lanterns.push({ ...tileCenter(col, row), taken: false });
     });
   });
-  return { name: level.name, walls, crates, bushes, lanterns, start, exit, guardSpecs: level.guards };
+  return {
+    name: level.name,
+    difficulty: level.difficulty ?? { patrolMul: 1, chaseMul: 1, visionMul: 1, detectionMul: 1 },
+    walls, crates, bushes, lanterns, start, exit, guardSpecs: level.guards,
+  };
 }
 
 export function tileKeyAt(x, y) {

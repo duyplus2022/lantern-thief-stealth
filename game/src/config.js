@@ -27,13 +27,31 @@ export const GUARD = {
 
 export const DETECTION = {
   fillNear: 2.6,
-  fillFar: 0.55,
+  fillFar: 0.5,
   sneakFactor: 0.42,
   bushFactor: 0.1,
-  decay: 0.5,
+  decay: 0.65,
   suspiciousAt: 0.35,
   alertAt: 1,
   loseSightSeconds: 3.2,
+  // Edge of the cone is peripheral vision: suspicion grows slower there, so
+  // brushing the rim of a cone is a warning, not an instant spot.
+  peripheralFactor: 0.45,
+  // Bumping right up behind a guard is felt even outside the cone.
+  proximityRange: 36,
+  proximityRate: 0.5,
+  // Walls and crates muffle footsteps: hearing range through cover is halved.
+  wallMuffle: 0.5,
+  // A guard who is already suspicious turns toward a glimpse much faster.
+  alertTurnBoost: 2.1,
+};
+
+export const STONE = {
+  perLevel: 3,
+  range: 155,
+  hearRange: 175,
+  flightSeconds: 0.45,
+  lingerSeconds: 1.2,
 };
 
 export const LANTERNS_PER_LEVEL = 3;

@@ -1,4 +1,7 @@
 // The lantern thief: walking, sneaking, running, and bumping into market stalls.
+// The player tracks its real velocity (chasing guards lead their target by it)
+// and a footstep pulse the renderer turns into an expanding noise ring, so
+// exactly when and how far a step carries is always visible.
 import { FIELD, PLAYER } from './config.js';
 import { isSolid } from './levels.js';
 
@@ -6,11 +9,14 @@ export function makePlayer(start) {
   return {
     x: start.x,
     y: start.y,
+    vx: 0,
+    vy: 0,
     facing: 0,
     sneaking: false,
     running: false,
     noise: 0,
     stepPhase: 0,
+    stepPulse: 0,
     lanterns: 0,
   };
 }
@@ -35,9 +41,13 @@ export function movePlayer(level, player, keys, dt) {
   if (keys.down) dy += 1;
   player.sneaking = Boolean(keys.sneak);
   player.running = Boolean(keys.run) && !player.sneaking;
-  const moving = dx !== 0 || dy !== 0;
-  if (!moving) {
+  player.stepPulse = Math.max(0, player.stepPulse - dt * 2.4);
+  const startX = player.x;
+  const startY = player.y;
+  if (dx === 0 && dy === 0) {
     player.noise = 0;
+    player.vx = 0;
+    player.vy = 0;
     return false;
   }
   const length = Math.hypot(dx, dy);
@@ -47,12 +57,26 @@ export function movePlayer(level, player, keys, dt) {
   const speed = player.sneaking ? PLAYER.sneakSpeed : player.running ? PLAYER.runSpeed : PLAYER.walkSpeed;
   const nextX = player.x + dx * speed * dt;
   const nextY = player.y + dy * speed * dt;
-  if (!collides(level, nextX, player.y)) player.x = nextX;
-  if (!collides(level, player.x, nextY)) player.y = nextY;
+  const movedX = !collides(level, nextX, player.y);
+  const movedY = !collides(level, player.x, nextY);
+  if (movedX) player.x = nextX;
+  if (movedY) player.y = nextY;
+  // Corner assist: pushing diagonally into a stall corner slides the thief
+  // along the free axis at full speed instead of grinding to a halt.
+  if (dx !== 0 && dy !== 0 && movedX !== movedY) {
+    const slideX = player.x + dx * speed * dt * 0.6;
+    const slideY = player.y + dy * speed * dt * 0.6;
+    if (movedX && !collides(level, slideX, player.y)) player.x = slideX;
+    if (movedY && !collides(level, player.x, slideY)) player.y = slideY;
+  }
   player.x = Math.max(PLAYER.radius, Math.min(FIELD.width - PLAYER.radius, player.x));
   player.y = Math.max(PLAYER.radius, Math.min(FIELD.height - PLAYER.radius, player.y));
+  player.vx = dt > 0 ? (player.x - startX) / dt : 0;
+  player.vy = dt > 0 ? (player.y - startY) / dt : 0;
   player.noise = player.sneaking ? PLAYER.noiseSneak : player.running ? PLAYER.noiseRun : PLAYER.noiseWalk;
   const before = player.stepPhase;
   player.stepPhase += dt * (player.running ? 11 : player.sneaking ? 4 : 7);
-  return Math.floor(player.stepPhase) !== Math.floor(before);
+  const stepped = Math.floor(player.stepPhase) !== Math.floor(before);
+  if (stepped) player.stepPulse = 1;
+  return stepped;
 }

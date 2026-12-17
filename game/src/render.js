@@ -1,6 +1,14 @@
-// Drawing the night market: lanes, stalls, cover, vision cones, lantern light and the HUD.
+// Drawing the night market: lanes, stalls, cover, vision cones, lantern
+// light and the HUD. The static market (lanes, stalls, crates, bushes) is
+// painted once per level onto an offscreen canvas and blitted each frame,
+// so the per-frame work is only the moving parts: cones, guards, the thief,
+// stones and the HUD. Vision cones are drawn in two layers — a soft outer
+// cone and a brighter core — and their colour warms continuously with the
+// guard's suspicion, so how close a guard is to spotting you is readable at
+// a glance, not only from the state changes.
 import { FIELD, GUARD, LANTERNS_PER_LEVEL, MAX_STRIKES } from './config.js';
 import { GUARD_CHASE, GUARD_SEARCH, GUARD_SUSPICIOUS } from './guards.js';
+import { inBush } from './levels.js';
 import { conePolygon } from './vision.js';
 
 export const SCREEN_TITLE = 'title';
@@ -27,13 +35,15 @@ const COLORS = {
   playerCloak: '#24506b',
 };
 
+const groundCache = new WeakMap();
+
 function tileRect(ctx, key, fill) {
   const [col, row] = key.split(',').map(Number);
   ctx.fillStyle = fill;
   ctx.fillRect(col * FIELD.tile, row * FIELD.tile, FIELD.tile, FIELD.tile);
 }
 
-function drawGround(ctx, level) {
+function paintGround(ctx, level) {
   for (let row = 0; row < FIELD.rows; row += 1) {
     for (let col = 0; col < FIELD.cols; col += 1) {
       ctx.fillStyle = (col + row) % 2 === 0 ? COLORS.lane : COLORS.laneAlt;
@@ -90,8 +100,28 @@ function drawGround(ctx, level) {
   }
 }
 
+function drawGround(ctx, level) {
+  let cached = groundCache.get(level);
+  if (!cached) {
+    cached = document.createElement('canvas');
+    cached.width = FIELD.width;
+    cached.height = FIELD.height;
+    paintGround(cached.getContext('2d'), level);
+    groundCache.set(level, cached);
+  }
+  ctx.drawImage(cached, 0, 0);
+}
+
 function drawExit(ctx, level, open, time) {
   const { x, y } = level.exit;
+  if (open) {
+    const pulse = 30 + Math.sin(time * 3.2) * 4;
+    ctx.strokeStyle = 'rgba(87,199,212,0.55)';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(x, y, pulse, 0, Math.PI * 2);
+    ctx.stroke();
+  }
   ctx.save();
   ctx.translate(x, y);
   ctx.fillStyle = open ? '#2f7d8c' : '#33404f';
@@ -133,6 +163,11 @@ function drawLanterns(ctx, level, time) {
     ctx.beginPath();
     ctx.arc(lantern.x, lantern.y, 46, 0, Math.PI * 2);
     ctx.fill();
+    ctx.strokeStyle = `rgba(255,215,106,${0.35 + 0.2 * Math.sin(time * 2.4 + lantern.x)})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(lantern.x, lantern.y, 17 + Math.sin(time * 2.4 + lantern.x) * 2, 0, Math.PI * 2);
+    ctx.stroke();
     ctx.fillStyle = COLORS.lantern;
     ctx.beginPath();
     ctx.ellipse(lantern.x, lantern.y, 9, 12 + Math.sin(time * 2.4 + lantern.x) * 0.8, 0, 0, Math.PI * 2);
@@ -143,25 +178,40 @@ function drawLanterns(ctx, level, time) {
   }
 }
 
-function coneColor(guard) {
-  if (guard.state === GUARD_CHASE) return 'rgba(255,64,64,0.46)';
-  if (guard.state === GUARD_SUSPICIOUS || guard.state === GUARD_SEARCH) return 'rgba(255,150,60,0.40)';
-  return 'rgba(255,205,90,0.30)';
+/** Cone colour warms with suspicion: calm gold, wary orange, chase red. */
+function coneColors(guard) {
+  const s = guard.state === GUARD_CHASE ? 1 : Math.min(1, guard.suspicion * 1.4);
+  const r = Math.round(255);
+  const g = Math.round(205 - 140 * s);
+  const b = Math.round(90 - 55 * s);
+  return {
+    outer: `rgba(${r},${g},${b},${0.22 + 0.2 * s})`,
+    core: `rgba(${r},${g},${b},${0.3 + 0.22 * s})`,
+    edge: `rgba(${r},${Math.min(255, g + 30)},${b + 40},${0.5 + 0.35 * s})`,
+  };
 }
 
-function drawGuard(ctx, level, guard, time) {
-  const points = conePolygon(level, guard);
-  ctx.fillStyle = coneColor(guard);
+function tracePolygon(ctx, points) {
   ctx.beginPath();
   points.forEach((point, index) => {
     if (index === 0) ctx.moveTo(point.x, point.y);
     else ctx.lineTo(point.x, point.y);
   });
   ctx.closePath();
+}
+
+function drawGuard(ctx, level, guard, time) {
+  const colors = coneColors(guard);
+  tracePolygon(ctx, conePolygon(level, guard));
+  ctx.fillStyle = colors.outer;
   ctx.fill();
-  ctx.strokeStyle = guard.state === GUARD_CHASE ? 'rgba(255,120,120,0.8)' : 'rgba(255,220,150,0.55)';
+  ctx.strokeStyle = colors.edge;
   ctx.lineWidth = 2;
   ctx.stroke();
+  // Brighter core: the inner half of the cone, where detection is fastest.
+  tracePolygon(ctx, conePolygon(level, guard, 0.52));
+  ctx.fillStyle = colors.core;
+  ctx.fill();
 
   ctx.save();
   ctx.translate(guard.x, guard.y);
@@ -190,25 +240,72 @@ function drawGuard(ctx, level, guard, time) {
   ctx.stroke();
   ctx.restore();
 
-  if (guard.suspicion > 0.04) {
-    const w = 34;
+  if (guard.suspicion > 0.04 || guard.state === GUARD_CHASE) {
+    const w = 36;
     ctx.fillStyle = 'rgba(0,0,0,0.55)';
-    ctx.fillRect(guard.x - w / 2, guard.y - 30, w, 6);
+    ctx.fillRect(guard.x - w / 2, guard.y - 32, w, 7);
     ctx.fillStyle = guard.state === GUARD_CHASE ? '#ff4040' : '#ffb03a';
-    ctx.fillRect(guard.x - w / 2 + 1, guard.y - 29, (w - 2) * guard.suspicion, 4);
+    ctx.fillRect(guard.x - w / 2 + 1, guard.y - 31, (w - 2) * guard.suspicion, 5);
+    const pop = 1 + 0.25 * Math.sin(time * 10) * guard.suspicion;
     ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 15px system-ui, sans-serif';
+    ctx.font = `bold ${Math.round(17 * pop)}px system-ui, sans-serif`;
     ctx.textAlign = 'center';
-    ctx.fillText(guard.state === GUARD_CHASE ? '!' : '?', guard.x, guard.y - 34);
+    ctx.fillText(guard.state === GUARD_CHASE ? '!' : '?', guard.x, guard.y - 37);
   }
 }
 
-function drawPlayer(ctx, player, time) {
+function drawStones(ctx, stones) {
+  for (const stone of stones) {
+    if (!stone.landed) {
+      const t = stone.t / stone.dur;
+      const x = stone.x + (stone.tx - stone.x) * t;
+      const y = stone.y + (stone.ty - stone.y) * t - Math.sin(t * Math.PI) * 26;
+      ctx.fillStyle = '#cfd6e4';
+      ctx.beginPath();
+      ctx.arc(x, y, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(207,214,228,0.5)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(stone.tx, stone.ty, 7, 0, Math.PI * 2);
+      ctx.stroke();
+    } else {
+      const fade = Math.max(0, 1 - stone.landT / 1.2);
+      ctx.strokeStyle = `rgba(207,214,228,${0.55 * fade})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(stone.tx, stone.ty, 8 + stone.landT * 42, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = '#aeb8cc';
+      ctx.beginPath();
+      ctx.arc(stone.tx, stone.ty, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}
+
+function drawPlayer(ctx, level, player, danger, time) {
+  const hidden = inBush(level, player.x, player.y);
+  // Footstep noise: a faint ring at the hearing radius plus an expanding
+  // pulse each time a step lands, so loudness is visible, not guessed.
   if (player.noise > 0) {
-    ctx.strokeStyle = `rgba(190,220,255,${0.16 + 0.08 * Math.sin(time * 6)})`;
+    ctx.strokeStyle = player.running ? 'rgba(255,150,120,0.4)' : 'rgba(190,220,255,0.28)';
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.arc(player.x, player.y, player.noise, 0, Math.PI * 2);
+    ctx.stroke();
+    if (player.stepPulse > 0) {
+      ctx.strokeStyle = `rgba(200,228,255,${0.5 * player.stepPulse})`;
+      ctx.beginPath();
+      ctx.arc(player.x, player.y, player.noise * (1.05 - 0.55 * player.stepPulse), 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+  if (danger > 0.04) {
+    ctx.strokeStyle = `rgba(255,80,80,${0.35 + 0.3 * Math.sin(time * 9)})`;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(player.x, player.y, 20 + Math.sin(time * 9) * 2, 0, Math.PI * 2);
     ctx.stroke();
   }
   const glow = ctx.createRadialGradient(player.x, player.y, 2, player.x, player.y, 60);
@@ -222,6 +319,7 @@ function drawPlayer(ctx, player, time) {
   ctx.save();
   ctx.translate(player.x, player.y);
   ctx.rotate(player.facing);
+  if (hidden) ctx.globalAlpha = 0.55;
   ctx.fillStyle = 'rgba(0,0,0,0.35)';
   ctx.beginPath();
   ctx.ellipse(2, 5, 12, 8, 0, 0, Math.PI * 2);
@@ -243,6 +341,25 @@ function drawPlayer(ctx, player, time) {
   ctx.arc(14, 6, 4.5, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
+
+  if (hidden) {
+    ctx.fillStyle = 'rgba(160,230,180,0.95)';
+    ctx.font = 'bold 11px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('HIDDEN', player.x, player.y - 24);
+  }
+}
+
+function drawDangerVignette(ctx, danger) {
+  if (danger <= 0.05) return;
+  const grad = ctx.createRadialGradient(
+    FIELD.width / 2, FIELD.height / 2, FIELD.height * 0.42,
+    FIELD.width / 2, FIELD.height / 2, FIELD.height * 0.78,
+  );
+  grad.addColorStop(0, 'rgba(255,40,40,0)');
+  grad.addColorStop(1, `rgba(255,40,40,${0.34 * danger})`);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, FIELD.width, FIELD.height);
 }
 
 function drawHud(ctx, state) {
@@ -256,16 +373,18 @@ function drawHud(ctx, state) {
   ctx.fillStyle = '#ffd76a';
   let lanternText = '';
   for (let i = 0; i < LANTERNS_PER_LEVEL; i += 1) lanternText += i < state.player.lanterns ? '● ' : '○ ';
-  ctx.fillText(`Lanterns ${lanternText}`, 470, 30);
+  ctx.fillText(`Lanterns ${lanternText}`, 430, 30);
   ctx.fillStyle = '#ffb0a8';
   let strikeText = '';
   for (let i = 0; i < MAX_STRIKES; i += 1) strikeText += i < state.strikes ? '✕ ' : '· ';
-  ctx.fillText(`Strikes ${strikeText}`, 700, 30);
+  ctx.fillText(`Strikes ${strikeText}`, 650, 30);
+  ctx.fillStyle = '#cfd6e4';
+  ctx.fillText(`Stones ${'●'.repeat(state.stonesLeft)}${'○'.repeat(Math.max(0, 3 - state.stonesLeft))}`, 800, 30);
   ctx.fillStyle = '#bcd6f2';
-  ctx.fillText(`Level ${state.levelIndex + 1}/3`, 880, 30);
-  ctx.fillText(`Time ${state.time.toFixed(1)}s`, 1000, 30);
+  ctx.fillText(`Level ${state.levelIndex + 1}/3`, 960, 30);
+  ctx.fillText(`${state.time.toFixed(1)}s`, 1050, 30);
 
-  const danger = Math.max(0, ...state.guards.map((g) => g.suspicion));
+  const danger = state.danger ?? 0;
   ctx.fillStyle = 'rgba(255,255,255,0.18)';
   ctx.fillRect(1140, 14, 120, 16);
   ctx.fillStyle = danger > 0.66 ? '#ff4040' : danger > 0.33 ? '#ffb03a' : '#7fd08a';
@@ -273,12 +392,26 @@ function drawHud(ctx, state) {
   ctx.fillStyle = '#ffffff';
   ctx.font = 'bold 11px system-ui, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('SPOTTED', 1200, 26);
+  ctx.fillText(danger >= 1 ? 'SPOTTED!' : danger > 0.33 ? 'SUSPICIOUS' : 'UNSEEN', 1200, 26);
 
+  const noiseLabel = state.player.sneaking ? 'SILENT' : state.player.running ? 'LOUD!' : state.player.noise > 0 ? 'walking' : 'still';
   ctx.textAlign = 'left';
   ctx.fillStyle = 'rgba(220,232,248,0.85)';
   ctx.font = '13px system-ui, sans-serif';
-  ctx.fillText('WASD / arrows move · Shift sneak (quiet) · Space run (loud) · hide behind crates and in bushes', 16, FIELD.height - 12);
+  ctx.fillText(`WASD / arrows move · Shift sneak (quiet) · Space run (loud) · F throw stone · steps: ${noiseLabel}`, 16, FIELD.height - 12);
+
+  if (state.toast > 0 && state.screen === SCREEN_PLAY) {
+    const alpha = Math.min(1, state.toast / 0.6);
+    ctx.fillStyle = `rgba(8,12,22,${0.66 * alpha})`;
+    ctx.fillRect(FIELD.width / 2 - 270, 70, 540, 64);
+    ctx.fillStyle = `rgba(255,233,168,${alpha})`;
+    ctx.font = 'bold 24px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(`${state.level.name} — ${state.guards.length} guards on watch`, FIELD.width / 2, 100);
+    ctx.font = '15px system-ui, sans-serif';
+    ctx.fillStyle = `rgba(232,238,248,${alpha})`;
+    ctx.fillText('Steal 3 lanterns, reach the boat. Stones (F) pull patrols away.', FIELD.width / 2, 124);
+  }
 }
 
 function drawBanner(ctx, title, lines, accent) {
@@ -299,7 +432,9 @@ export function drawGame(ctx, state) {
   drawExit(ctx, level, state.player.lanterns >= LANTERNS_PER_LEVEL, state.time);
   drawLanterns(ctx, level, state.time);
   for (const guard of state.guards) drawGuard(ctx, level, guard, state.time);
-  drawPlayer(ctx, state.player, state.time);
+  drawStones(ctx, state.stones ?? []);
+  drawPlayer(ctx, level, state.player, state.danger ?? 0, state.time);
+  drawDangerVignette(ctx, state.danger ?? 0);
   drawHud(ctx, state);
 
   if (state.screen === SCREEN_TITLE) {
@@ -307,8 +442,10 @@ export function drawGame(ctx, state) {
       'Shadows over the Night Market',
       '',
       'Steal 3 glowing lanterns and slip away to the exit boat — unseen.',
-      'Guards patrol with vision cones. Crates and bushes break their line of sight.',
-      'Sneak with Shift to stay quiet; running is fast but guards hear your steps.',
+      'Vision cones warm from gold to red as a guard grows suspicious;',
+      'the bright core spots you fastest, the rim only slowly.',
+      'Sneak with Shift to stay quiet; running is fast but loud.',
+      'Toss a stone with F to pull a patrol off its route.',
       '',
       'Press Enter or click to begin',
     ], '#ffd76a');
@@ -320,16 +457,21 @@ export function drawGame(ctx, state) {
       state.strikes >= MAX_STRIKES ? 'Press Enter to start over' : 'Press Enter to retry the level',
     ], '#ff7a6a');
   } else if (state.screen === SCREEN_CLEAR) {
+    const r = state.lastRating;
     drawBanner(ctx, 'SLIPPED AWAY!', [
       `${level.name} cleared in ${state.time.toFixed(1)} seconds.`,
+      r ? `Ghost rating: ${r.grade} (${r.score}) — spotted ${r.detections} time${r.detections === 1 ? '' : 's'}, strikes ${r.strikes}` : '',
       'The boat pushes off into the dark river…',
       '',
       'Press Enter for the next level',
     ], '#8fe3b0');
   } else if (state.screen === SCREEN_WIN) {
+    const o = state.overallRating;
     drawBanner(ctx, 'MASTER THIEF', [
-      'All three lanterns rows plundered. The night market never saw you.',
+      'All three lantern rows plundered. The night market never saw you.',
+      o ? `Overall ghost rating: ${o.grade} (${o.score})` : '',
       `Total time ${state.totalTime.toFixed(1)} seconds · strikes ${state.strikes}`,
+      ...(state.ratings ?? []).map((r) => `${r.level}: ${r.grade} (${r.score})`),
       '',
       'Press Enter to play again',
     ], '#ffd76a');

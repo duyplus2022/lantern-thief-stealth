@@ -51,6 +51,15 @@ export function playCaught() {
   tone(220, 0.4, 'sawtooth', 0.1, 55);
 }
 
+export function playThrow() {
+  tone(700, 0.12, 'sine', 0.04, 320);
+}
+
+export function playStoneLand() {
+  tone(240, 0.07, 'square', 0.06, 140);
+  setTimeout(() => tone(180, 0.05, 'square', 0.04, 110), 60);
+}
+
 export function playEscape() {
   tone(659, 0.16, 'sine', 0.08);
   setTimeout(() => tone(880, 0.16, 'sine', 0.08), 110);
