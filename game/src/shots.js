@@ -43,10 +43,13 @@ export function stageShotScene(state, keys, stepGame, shot, startLevel) {
     // turns red and the chase begins.
     startLevel(1, false);
     walkLegs(keys, stepGame, [
-      [{ down: true, run: true }, 1.6],
-      [{ right: true, run: true }, 0.65],
-      [{ up: true, run: true }, 0.2],
-      [{}, 0.12],
+      [{ down: true, run: true }, 1.8],
+      [{ right: true, run: true }, 0.35],
+      [{ down: true, run: true }, 0.3],
+      // Freeze ~0.4s after the chase triggers ("!" + Seen 1, guard closing
+      // at ~120px) — tuned in simulation so the frame shows a real chase,
+      // not a suspicious guard standing on the thief.
+      [{}, 0.4],
     ]);
     state.screen = SCREEN_PLAY;
   } else if (shot === 'cover') {

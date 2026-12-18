@@ -20,6 +20,9 @@ glowing lanterns in each of seven nights and reach the exit boat unseen.
   and a red edge vignette show your danger.
 - Suspicious guards leave their route to investigate; alerted guards chase, and lose
   you if you break line of sight long enough.
+- Guards navigate with tile-grid BFS pathfinding (centre-to-centre legs, chase
+  repaths, stall watchdog), so patrols round stall corners cleanly instead of
+  wedging on them — verified stall-free across all seven nights in simulation.
 - Running is fast but loud: guards hear footsteps inside the noise ring, and their own
   footsteps tell you how close a patrol is. Sneaking is slow and silent.
 - Toss a stone (3 per night) to pull a patrol off its route toward the landing noise.

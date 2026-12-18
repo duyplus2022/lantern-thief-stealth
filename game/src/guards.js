@@ -1,5 +1,5 @@
 // Guard behaviour: patrol a loop, grow suspicious, investigate, chase, then give up and search.
-import { DETECTION, GUARD } from './config.js';
+import { DETECTION, FIELD, GUARD } from './config.js';
 import { isSolid, tileCenter } from './levels.js';
 import { hearsPlayer, sightRate } from './vision.js';
 
@@ -30,6 +30,12 @@ export function makeGuard(spec, index) {
     stallAnchor: { x: 0, y: 0 },
     stallTarget: '',
     slideDir: 0,
+    // BFS navigation state: current tile path, next point index, the goal
+    // tile the path was built for, and a repath countdown for chases.
+    path: null,
+    pathIdx: 0,
+    pathGoalKey: '',
+    repathTimer: 0,
     // LANTERNWARD guard kinds: 'fast' patrols and chases quicker; 'lantern'
     // carries a lamp, so its cone reaches farther and spreads wider.
     type,
@@ -40,81 +46,111 @@ export function makeGuard(spec, index) {
   };
 }
 
+// Tile-grid BFS over the 32x20 market. Returns tile-centre waypoints plus
+// the exact goal point, or null when the goal tile is solid/unreachable.
+// Typed-array prev/queue keeps this allocation-light at 60fps.
+const BFS_PREV = new Int32Array(FIELD.cols * FIELD.rows);
+const BFS_QUEUE = new Int32Array(FIELD.cols * FIELD.rows);
+
+function tileSolidAt(level, col, row) {
+  if (col < 0 || row < 0 || col >= FIELD.cols || row >= FIELD.rows) return true;
+  const c = tileCenter(col, row);
+  return isSolid(level, c.x, c.y);
+}
+
+function findPath(level, fromX, fromY, toX, toY) {
+  const sc = Math.floor(fromX / FIELD.tile);
+  const sr = Math.floor(fromY / FIELD.tile);
+  const gc = Math.floor(toX / FIELD.tile);
+  const gr = Math.floor(toY / FIELD.tile);
+  if (tileSolidAt(level, gc, gr)) return null;
+  BFS_PREV.fill(-2);
+  let head = 0;
+  let tail = 0;
+  const start = sr * FIELD.cols + sc;
+  const goal = gr * FIELD.cols + gc;
+  BFS_PREV[start] = -1;
+  BFS_QUEUE[tail] = start;
+  tail += 1;
+  while (head < tail) {
+    const cur = BFS_QUEUE[head];
+    head += 1;
+    if (cur === goal) break;
+    const cc = cur % FIELD.cols;
+    const cr = (cur / FIELD.cols) | 0;
+    for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nc = cc + dc;
+      const nr = cr + dr;
+      if (nc < 0 || nr < 0 || nc >= FIELD.cols || nr >= FIELD.rows) continue;
+      const idx = nr * FIELD.cols + nc;
+      if (BFS_PREV[idx] !== -2) continue;
+      if (tileSolidAt(level, nc, nr)) { BFS_PREV[idx] = -3; continue; }
+      BFS_PREV[idx] = cur;
+      BFS_QUEUE[tail] = idx;
+      tail += 1;
+    }
+  }
+  if (BFS_PREV[goal] === -2) return null;
+  const points = [];
+  let cur = goal;
+  while (cur !== -1 && cur !== start) {
+    points.push(tileCenter(cur % FIELD.cols, (cur / FIELD.cols) | 0));
+    cur = BFS_PREV[cur];
+  }
+  points.reverse();
+  points.push({ x: toX, y: toY });
+  return points;
+}
+
 function steerToward(guard, targetX, targetY, speed, dt, level) {
-  const dx = targetX - guard.x;
-  const dy = targetY - guard.y;
-  const distance = Math.hypot(dx, dy);
-  if (distance < 4) return true;
-  const desired = Math.atan2(dy, dx);
-  let turn = desired - guard.facing;
-  while (turn > Math.PI) turn -= Math.PI * 2;
-  while (turn < -Math.PI) turn += Math.PI * 2;
-  guard.facing += Math.max(-3.4 * dt, Math.min(3.4 * dt, turn));
+  const distance = Math.hypot(targetX - guard.x, targetY - guard.y);
+  if (distance < 4) { guard.path = null; return true; }
+  // (Re)build the BFS path when the goal tile changes, the path is spent,
+  // or the chase repath timer fires (moving targets drift between tiles).
+  const goalKey = `${Math.floor(targetX / FIELD.tile)},${Math.floor(targetY / FIELD.tile)}`;
+  guard.repathTimer -= dt;
+  if (!guard.path || guard.pathGoalKey !== goalKey || guard.repathTimer <= 0) {
+    guard.path = findPath(level, guard.x, guard.y, targetX, targetY);
+    guard.pathIdx = 0;
+    guard.pathGoalKey = goalKey;
+    guard.repathTimer = guard.state === GUARD_CHASE ? 0.4 : 1.5;
+    if (!guard.path) return true; // unreachable goal counts as arrived
+  }
   const r = GUARD.radius - 3;
   const blockedAt = (x, y) =>
     isSolid(level, x - r, y - r) || isSolid(level, x + r, y - r) ||
     isSolid(level, x - r, y + r) || isSolid(level, x + r, y + r);
-  // Slide along cover instead of wedging on corners: try the facing direction
-  // and widening deflections (each axis separately). A step that closes on
-  // the target wins; when no step closes (a wall face dead ahead), slide
-  // perpendicular in one consistent direction to round the corner, with
-  // backward steps as the last escape from a face the guard overlaps.
-  const candidates = [];
-  for (const deflect of [0, 0.5, -0.5, 1.0, -1.0, 1.57, -1.57, 2.2, -2.2, Math.PI]) {
-    const angle = guard.facing + deflect;
-    const stepX = Math.cos(angle) * speed * dt;
-    const stepY = Math.sin(angle) * speed * dt;
-    let nx = guard.x;
-    let ny = guard.y;
-    if (!blockedAt(nx + stepX, ny)) nx += stepX;
-    if (!blockedAt(nx, ny + stepY)) ny += stepY;
-    if (nx === guard.x && ny === guard.y) continue;
-    candidates.push({ x: nx, y: ny, deflect, dist: Math.hypot(targetX - nx, targetY - ny) });
-  }
-  // A forward step that closes on the target wins outright. Otherwise the
-  // guard commits to sliding along the wall on one side (slideDir) until
-  // forward progress resumes — without that commitment, north and south
-  // slides cancel out and the guard oscillates against the wall face.
-  let bestStep = null;
-  let bestStepDist = Infinity;
-  for (const c of candidates) {
-    if (Math.abs(c.deflect) <= 0.5 && c.dist < distance - 0.02 && c.dist < bestStepDist) {
-      bestStepDist = c.dist;
-      bestStep = c;
-    }
-  }
-  if (bestStep) {
-    guard.slideDir = 0;
-  } else {
-    const order = guard.slideDir
-      ? [guard.slideDir * 1.57, guard.slideDir * 1.0, guard.slideDir * 2.2, -guard.slideDir * 1.57, -guard.slideDir * 2.2, Math.PI]
-      : [1.57, -1.57, 1.0, -1.0, 2.2, -2.2, Math.PI];
-    for (const deflect of order) {
-      bestStep = candidates.find((c) => c.deflect === deflect) ?? null;
-      if (bestStep) {
-        if (Math.abs(deflect) > 0.5 && Math.abs(deflect) < 3) guard.slideDir = Math.sign(deflect);
-        break;
-      }
-    }
-    if (!bestStep && candidates.length) bestStep = candidates[0];
-  }
-  if (bestStep) {
-    guard.x = bestStep.x;
-    guard.y = bestStep.y;
-  } else {
-    guard.facing += 1.9 * dt;
+  // Follow path points axis-separated: centre-to-centre legs stay inside
+  // open tiles, so guards round corners instead of wedging on them (the
+  // old slide steering stalled on night 3's stall corners).
+  while (guard.pathIdx < guard.path.length) {
+    const wp = guard.path[guard.pathIdx];
+    const dx = wp.x - guard.x;
+    const dy = wp.y - guard.y;
+    const wpDist = Math.hypot(dx, dy);
+    if (wpDist < 5) { guard.pathIdx += 1; continue; }
+    const desired = Math.atan2(dy, dx);
+    let turn = desired - guard.facing;
+    while (turn > Math.PI) turn -= Math.PI * 2;
+    while (turn < -Math.PI) turn += Math.PI * 2;
+    guard.facing += Math.max(-3.4 * dt, Math.min(3.4 * dt, turn));
+    const stepLen = Math.min(speed * dt, wpDist);
+    const stepX = (dx / wpDist) * stepLen;
+    const stepY = (dy / wpDist) * stepLen;
+    if (!blockedAt(guard.x + stepX, guard.y)) guard.x += stepX;
+    if (!blockedAt(guard.x, guard.y + stepY)) guard.y += stepY;
+    break;
   }
   guard.stepPhase += dt * 6;
-  // If cover truly pins the guard (no real movement for a while, or a very
-  // long detour), treat the spot as reached so patrols and searches move on
-  // instead of grinding a wall forever.
+  // Stall watchdog: if the guard somehow makes no real progress for 2s,
+  // force one repath; if it still cannot move, treat the spot as reached
+  // so patrols and searches move on instead of grinding a wall forever.
   const targetKey = `${Math.round(targetX)},${Math.round(targetY)}`;
   if (guard.stallTarget !== targetKey) {
     guard.stallTarget = targetKey;
     guard.stallAnchor = { x: guard.x, y: guard.y };
     guard.stallTime = 0;
     guard.targetTime = 0;
-    guard.slideDir = 0;
   } else {
     guard.targetTime += dt;
     if (Math.hypot(guard.x - guard.stallAnchor.x, guard.y - guard.stallAnchor.y) > 6) {
@@ -122,11 +158,13 @@ function steerToward(guard, targetX, targetY, speed, dt, level) {
       guard.stallTime = 0;
     } else {
       guard.stallTime += dt;
+      if (guard.stallTime > 1 && guard.stallTime <= 1 + dt) guard.repathTimer = 0;
     }
     if (guard.stallTime > 2.2 || guard.targetTime > 12) {
       guard.stallTime = 0;
       guard.targetTime = 0;
       guard.stallTarget = '';
+      guard.path = null;
       return true;
     }
   }

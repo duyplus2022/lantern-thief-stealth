@@ -15,7 +15,7 @@ export const SCREEN_WIN = 'win';
 
 const THREE = globalThis.THREE;
 
-const CONE_RAYS = 27; // conePolygon returns the guard point plus 27 rim points
+const CONE_RAYS = 28; // conePolygon returns the guard point plus 27 rim points (28 total); 27 truncated the last rim point
 const RATING_COLORS = { S: '#ffd76b', A: '#9fe8a8', B: '#8fd0ff', C: '#ffb84d', D: '#ff7a6b' };
 
 let renderer = null;
@@ -469,9 +469,25 @@ function drawSuspicion(view, guard) {
   view.sprite.visible = Boolean(symbol) || guard.suspicion > 0.02;
 }
 
+function disposeGroup(group) {
+  group.traverse((obj) => {
+    if (obj.geometry) obj.geometry.dispose();
+    if (obj.material) {
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (const mat of mats) {
+        if (mat.map) mat.map.dispose();
+        mat.dispose();
+      }
+    }
+  });
+}
+
 function buildLevel(state) {
   if (levelGroup) {
     scene.remove(levelGroup);
+    // Free GPU buffers from the previous night instead of leaking a full
+    // level's geometries/materials on every rebuild.
+    disposeGroup(levelGroup);
   }
   levelGroup = new THREE.Group();
   const level = state.level;
@@ -684,6 +700,9 @@ function updateHud(state) {
     ? 'All lanterns stolen — reach the escape boat!'
     : `Steal ${LANTERNS_PER_LEVEL - lanterns} more lantern${LANTERNS_PER_LEVEL - lanterns === 1 ? '' : 's'}, then reach the boat unseen.`;
   setHudText(hud.bottom, 'bt', state.screen === SCREEN_PLAY ? objective : '');
+  // Hide the pill entirely off the play screen: with empty text it still
+  // rendered as a hollow oval under the Title/Clear/Win panels.
+  hud.bottom.style.display = state.screen === SCREEN_PLAY ? '' : 'none';
 
   const danger = state.screen === SCREEN_PLAY ? (state.danger ?? 0) : 0;
   hud.vignette.style.opacity = String(Math.min(0.62, danger * 0.62));

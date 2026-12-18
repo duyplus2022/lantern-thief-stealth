@@ -25,11 +25,26 @@ export function hasLineOfSight(level, fromX, fromY, toX, toY) {
 /** Distance the cone reaches along one bearing before a wall or crate stops it. */
 export function coneReach(level, guard, bearing) {
   const range = guard.visionRange ?? GUARD.visionRange;
-  const step = 8;
+  // 4px sampling: an 8px step let cones poke up to ~4px past wall faces and
+  // skipped thin cover corners; 4px halves that error for negligible cost.
+  const step = 4;
+  const cos = Math.cos(bearing);
+  const sin = Math.sin(bearing);
   for (let d = step; d <= range; d += step) {
-    const x = guard.x + Math.cos(bearing) * d;
-    const y = guard.y + Math.sin(bearing) * d;
-    if (blocksSight(level, x, y)) return d - step / 2;
+    const x = guard.x + cos * d;
+    const y = guard.y + sin * d;
+    if (blocksSight(level, x, y)) {
+      // Binary-refine the last step so the cone edge hugs the wall face
+      // instead of stopping a fixed half-step short of it.
+      let lo = d - step;
+      let hi = d;
+      for (let i = 0; i < 3; i += 1) {
+        const mid = (lo + hi) / 2;
+        if (blocksSight(level, guard.x + cos * mid, guard.y + sin * mid)) hi = mid;
+        else lo = mid;
+      }
+      return lo;
+    }
   }
   return range;
 }
