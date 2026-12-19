@@ -2,58 +2,65 @@
 
 [![make.fun · best-stealth-game-20261216-1200](https://make.fun/badge/best-stealth-game-20261216-1200.svg)](https://make.fun/bounty/best-stealth-game-20261216-1200?utm_source=github&utm_medium=readme&utm_campaign=best-stealth-game-20261216-1200)
 [![rank](https://make.fun/badge/best-stealth-game-20261216-1200/duyplus2022/lantern-thief-stealth/rank.svg)](https://make.fun/bounty/best-stealth-game-20261216-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-stealth-game-20261216-1200)
-[![reward](https://make.fun/badge/best-stealth-game-20261216-1200/duyplus2022/lantern-thief-stealth/reward.svg)](https://make.fun/bounty/best-stealth-game-20261216-1200?utm_source=github&utm_medium=readme&utm_campaign=best-stealth-game-20261216-1200)
+[![reward](https://make.fun/badge/best-stealth-game-20261216-1200/duyplus2022/lantern-thief-stealth/reward.svg)](https://make.fun/bounty/best-stealth-game-20261216-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-stealth-game-20261216-1200)
 
-A 3D stealth game for the make.fun "best stealth game" bounty. You are a thief
-slipping through a lantern-lit night market rendered in Three.js: steal the three
-glowing lanterns in each of seven nights and reach the exit boat unseen.
+An original 3D night-market stealth game built with Three.js for the [make.fun Best Stealth Game bounty](https://make.fun/bounty/best-stealth-game-20261216-1200). Slip past patrolling watchmen, fast runners, and lantern-bearers across **seven handcrafted nights**, steal all three glowing lanterns per market, and reach the escape boat unseen — completely offline from static files with zero network requests.
 
-## How it plays
+![LANTERNWARD — Night 5: Perfume Court (hero gameplay view showing all three guard archetypes, wall-clipped vision cones, crates, bushes, lantern, and escape boat)](screenshots/1-cover.jpg)
 
-- Guards patrol fixed loops with visible vision cones that stalls and crates block —
-  the 3D cones are rebuilt every frame from the same clipped polygons the rules use,
-  so they hug walls exactly.
-- Three guard kinds: watchmen, fast runners who patrol and chase quicker, and
-  lantern-bearers whose lamp-lit cones reach farther and spread wider.
-- Detection fills gradually — faster up close, slower while sneaking or hiding in a
-  bush — so a near miss is a warning, not an instant loss. A "?" or "!" over a guard
-  and a red edge vignette show your danger.
-- Suspicious guards leave their route to investigate; alerted guards chase, and lose
-  you if you break line of sight long enough.
-- Guards navigate with tile-grid BFS pathfinding (centre-to-centre legs, chase
-  repaths, stall watchdog), so patrols round stall corners cleanly instead of
-  wedging on them — verified stall-free across all seven nights in simulation.
-- Running is fast but loud: guards hear footsteps inside the noise ring, and their own
-  footsteps tell you how close a patrol is. Sneaking is slow and silent.
-- Toss a stone (3 per night) to pull a patrol off its route toward the landing noise.
-- Seven nights — Lantern Row, Silk Alley, The Harbor Gate, Canal Steps, Perfume
-  Court, The Bell Yard, Midnight Harbor — each scored with a ghost rating (S–D from
-  time, times seen and strikes), three strikes before the festival ends for you.
+## Gameplay Screenshots
 
-Controls: WASD / arrow keys move, Shift sneaks, Space runs, F throws a stone,
-Enter advances screens.
+| Cover & Investigation (`The Bell Yard`) | Active Chase & Recovery (`The Harbor Gate`) | 7-Night Ghost Rating (`Midnight Harbor`) |
+| :---: | :---: | :---: |
+| ![The Bell Yard stealth cover and ? suspicion](screenshots/2-play.jpg) | ![The Harbor Gate active red ! chase](screenshots/3-alarm.jpg) | ![Midnight Harbor 7-night S ghost rating](screenshots/4-win.jpg) |
 
-## Source layout
+*Every screenshot above is a direct, unedited desktop Chrome WebGL render of the game's own code staged via `game/src/shots.js` (`?shot=cover|play|alarm|win`).*
 
-- `game/` — the playable static site (no build step, no network requests).
-  - `game/src/config.js` — field size, speeds, vision and detection tuning.
-  - `game/src/levels.js` — the seven market maps and guard patrol routes.
-  - `game/src/vision.js` — vision cones, line of sight and detection rates.
-  - `game/src/guards.js` — patrol / suspicious / chase / search behaviour, guard kinds.
-  - `game/src/player.js` — thief movement, sneaking, noise and collisions.
-  - `game/src/render3d.js` — Three.js night-market scene, ground cones, lantern
-    light, following camera and the DOM HUD with ghost ratings.
-  - `game/src/rating.js` — ghost-rating scoring per night and overall.
-  - `game/src/audio.js` — synthesized footsteps, chimes, stone knocks and alarms.
-  - `game/src/shots.js` — scripted screenshot scenes (`?shot=cover|play|alarm|win`).
-  - `game/src/main.js` — input, fixed-step loop, stone throws and level flow.
+## How It Plays
+
+- **Exact wall-hugging 3D vision cones:** Guards patrol fixed waypoint loops with visible cones rebuilt every frame from the exact same clipped polygons (`vision.js`) used by the detection rules, so stalls and crates block sight cleanly.
+- **Three guard archetypes:** Watchmen (red tunic), fast runners (blue tunic — quicker patrol and chase), and lantern-bearers (gold lamp — wider, longer vision cones).
+- **Gradual detection & recovery:** Suspicion fills smoothly with distance, sneaking, and bush cover — a fair warning (`?` orange cone) comes before a full alarm (`!` red cone + edge vignette). Breaking line of sight long enough shakes a pursuit.
+- **Stall-free BFS pathfinding:** Guards navigate on a tile-grid BFS router (centre-to-centre legs, live chase repaths, stall watchdog) verified stall-free across all seven nights.
+- **Sound & stone distractions:** Running is fast but audible inside a noise ring; sneaking is silent; pressing `F` tosses a stone (3 per night) to lure nearby guards off patrol.
+- **Seven nights & S–D Ghost Ratings:** *Lantern Row*, *Silk Alley*, *The Harbor Gate*, *Canal Steps*, *Perfume Court*, *The Bell Yard*, and *Midnight Harbor* — scored on clear time, times seen, and strikes (3 strikes max).
+
+## Controls
+
+| Key | Action |
+| :--- | :--- |
+| `WASD` / `Arrow Keys` | Move thief |
+| `Shift` | Sneak (slow & silent, slower detection) |
+| `Space` | Run (fast, audible footsteps) |
+| `F` / `X` | Throw distraction stone (3 per night) |
+| `Enter` / `Click` | Advance title, clear, caught, or victory screens |
+
+## Source Layout
+
+- `game/` — playable offline static site (no build step, no network requests).
+  - `game/index.html` — viewport, accessible HUD styling, and module entry.
+  - `game/src/config.js` — field dimensions, movement speeds, vision, and detection tuning.
+  - `game/src/levels.js` — seven night-market layouts and guard patrol specifications.
+  - `game/src/vision.js` — ray-clipped vision cones, line of sight, and suspicion rates.
+  - `game/src/guards.js` — patrol / suspicious / chase / search state machine and BFS navigation.
+  - `game/src/player.js` — movement, sneaking, noise radius, and stall/crate collisions.
+  - `game/src/render3d.js` — Three.js night-market scene, dynamic cones, lantern lighting, camera, and DOM HUD.
+  - `game/src/rating.js` — per-night and overall S–D ghost rating calculation.
+  - `game/src/audio.js` — Web Audio synthesized footsteps, chimes, stone knocks, and alarms.
+  - `game/src/shots.js` — scripted real-gameplay screenshot scenes (`?shot=cover|play|alarm|win`).
+  - `game/src/main.js` — input handling, fixed-step simulation loop, stone physics, and level flow.
   - `game/vendor/three.min.js` — vendored Three.js (MIT), loaded locally.
-- `main.ts` — hand-in program: copies `game/` and `screenshots/` to the output
-  directory and writes `dossier.json` with the vendored make.fun library.
-- `vendor/makefun-game.ts` — the kit library, unchanged.
+- `main.ts` — Node 22 hand-in program: copies `game/` and `screenshots/` to the output directory and generates `dossier.json` with `vendor/makefun-game.ts`.
+- `vendor/makefun-game.ts` — official make.fun kit library, unchanged.
 
-Run the hand-in locally with `MAKEFUN_OUTPUT_DIR=out node main.ts`, or serve `game/`
-with any static server and open `index.html` in Chrome.
+## Run Locally
 
-MIT licensed. Built for make.fun — every screenshot is a real render of the game's own
-code, staged through the scripted scenes in `game/src/shots.js`.
+```bash
+# Build submission dossier locally
+mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
+
+# Or serve game/ statically and open index.html in desktop Chrome
+npx --yes serve game
+```
+
+MIT licensed. Built for [make.fun](https://make.fun/bounty/best-stealth-game-20261216-1200).

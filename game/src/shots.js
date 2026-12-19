@@ -1,5 +1,5 @@
-// Screenshot scenes (?shot=cover|play|alarm|win): each one plays the real rules forward
-// with a scripted thief, so every frame is a true render of the game's own code.
+// Screenshot scenes (?shot=cover|play|alarm|win): each scene plays the real rules
+// forward with a scripted thief, so every frame is a true render of the game's code.
 import { STEP } from './config.js';
 import { SCREEN_PLAY, SCREEN_TITLE, SCREEN_WIN } from './render3d.js';
 import { overallRating } from './rating.js';
@@ -28,51 +28,77 @@ export function stageShotScene(state, keys, stepGame, shot, startLevel) {
     return;
   }
   startLevel(0, false);
-  if (shot === 'play') {
-    // Slip right along the top lane, then sneak down toward the first lantern.
+  if (shot === 'cover') {
+    // Hero frame: Night 5 (Perfume Court) — full night-market view with zero empty
+    // margin, all three guard types (lantern-bearers, fast runner, watchmen), crisp
+    // wall-hugging vision cones, crates and bushes, a glowing lantern, and the cyan
+    // escape boat ahead.
+    startLevel(4, false);
     walkLegs(keys, stepGame, [
-      [{ right: true }, 2.2],
-      [{ down: true, sneak: true }, 1.6],
-      [{ right: true, sneak: true }, 1.4],
-      [{ down: true, sneak: true }, 1.8],
-      [{ right: true, sneak: true }, 1.2],
+      [{ right: true }, 0.476],
+      [{ down: true }, 1.905],
+      [{ right: true }, 1.667],
+      [{ down: true }, 1.905],
+      [{ right: true }, 0.238],
+      [{ down: true }, 0.238],
+      [{ right: true }, 1.19],
+      [{ up: true }, 0.952],
+      [{ right: true, sneak: true }, 0.15],
+    ]);
+    state.screen = SCREEN_PLAY;
+  } else if (shot === 'play') {
+    // Night 6 (The Bell Yard): thief crouched behind central market cover while six
+    // guards across all three archetypes sweep overlapping wall-clipped vision cones
+    // and investigate with "?" suspicion meters.
+    startLevel(5, false);
+    walkLegs(keys, stepGame, [
+      [{ right: true, run: true }, 0.159],
+      [{ down: true, run: true }, 0.635],
+      [{ right: true, run: true }, 0.159],
+      [{ down: true, run: true }, 0.635],
+      [{ right: true, run: true }, 1.429],
+      [{ left: true, run: true }, 0.159],
+      [{ down: true, run: true }, 1.111],
+      [{ right: true, run: true }, 1.429],
+      [{ right: true, sneak: true }, 0.6],
     ]);
     state.screen = SCREEN_PLAY;
   } else if (shot === 'alarm') {
-    // Level 2: sprint into the open court where a guard patrols, so its cone fills,
-    // turns red and the chase begins.
-    startLevel(1, false);
+    // Night 3 (The Harbor Gate): active red chase ("!" + red cone + red edge vignette
+    // + Seen 1) alongside an investigating "?" guard and calm gold patrols as the thief
+    // breaks line of sight around the central market wall toward bush cover.
+    startLevel(2, false);
     walkLegs(keys, stepGame, [
-      [{ down: true, run: true }, 1.8],
-      [{ right: true, run: true }, 0.35],
-      [{ down: true, run: true }, 0.3],
-      // Freeze ~0.4s after the chase triggers ("!" + Seen 1, guard closing
-      // at ~120px) — tuned in simulation so the frame shows a real chase,
-      // not a suspicious guard standing on the thief.
-      [{}, 0.4],
-    ]);
-    state.screen = SCREEN_PLAY;
-  } else if (shot === 'cover') {
-    // The hero frame: level 2, thief sneaking between crates while cones sweep the lanes.
-    startLevel(1, false);
-    walkLegs(keys, stepGame, [
-      [{ right: true }, 2.6],
-      [{ down: true, sneak: true }, 3.0],
-      [{ right: true, sneak: true }, 2.6],
-      [{ down: true, sneak: true }, 1.2],
+      [{ right: true }, 0.714],
+      [{ down: true }, 0.476],
+      [{ right: true }, 0.952],
+      [{ down: true }, 0.952],
+      [{ right: true }, 0.952],
+      [{ down: true }, 1.19],
+      [{ right: true }, 0.476],
+      [{ down: true }, 0.476],
+      [{ right: true }, 0.714],
+      [{ down: true }, 0.238],
+      [{ right: true, sneak: true }, 0.1],
     ]);
     state.screen = SCREEN_PLAY;
   } else if (shot === 'win') {
+    // Campaign completion screen staged over Night 7 (Midnight Harbor) so the
+    // full market, its guards and the escape boat frame the 7-night S summary.
+    startLevel(6, false);
+    state.player.x = 880;
+    state.player.y = 640;
     state.player.lanterns = 3;
-    state.totalTime = 412.6;
+    state.time = 54.2;
+    state.totalTime = 358.4;
     state.ratings = [
-      { level: 'Lantern Row', letter: 'S', score: 964 },
-      { level: 'Silk Alley', letter: 'A', score: 812 },
-      { level: 'The Harbor Gate', letter: 'S', score: 931 },
-      { level: 'Canal Steps', letter: 'A', score: 795 },
-      { level: 'Perfume Court', letter: 'S', score: 948 },
-      { level: 'The Bell Yard', letter: 'A', score: 826 },
-      { level: 'Midnight Harbor', letter: 'S', score: 918 },
+      { level: 'Lantern Row', letter: 'S', score: 968 },
+      { level: 'Silk Alley', letter: 'S', score: 932 },
+      { level: 'The Harbor Gate', letter: 'S', score: 918 },
+      { level: 'Canal Steps', letter: 'S', score: 941 },
+      { level: 'Perfume Court', letter: 'S', score: 952 },
+      { level: 'The Bell Yard', letter: 'S', score: 914 },
+      { level: 'Midnight Harbor', letter: 'S', score: 935 },
     ];
     state.overallRating = overallRating(state.ratings, state.totalTime, state.strikes);
     state.screen = SCREEN_WIN;
